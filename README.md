@@ -21,23 +21,27 @@ A lightweight, single-file static web app hosted on GitHub Pages (`aaronnnnndesu
 
 ## Core Game Logic (Zero-Sum Host Accounting)
 
-- **Static Players (10 fixed players, indices `0`–`9`):**
-  - `0`: `🐮 牙豆`, `1`: `🐷 牙雞`, `2`: `🐰 牙權`, `3`: `🐘 牙辰`, `4`: `🐶 Jayden`, `5`: `🐔 牙諾`, `6`: `🐵 牙濤`, `7`: `🐸 牙豬`, `8`: `🐭 牙淇`, `9`: `🐼 小雞` (`STATIC_PLAYERS`).
-  - **Pre-Game Selection (Stage 1):** Pick which players are playing via a 10-player toggle grid (`activePlayers[0..9]`) with quick `全選` / `清除` buttons (requires at least 2 players to start).
+- **Players (Database-backed roster under `/players`):**
+  - Default players (`DEFAULT_PLAYERS`, seeded once into Firebase `/players` as `p0`–`p9` with `_seeded: true`): `🐮 牙豆`, `🐷 牙雞`, `🐰 牙權`, `🐘 牙辰`, `🐶 Jayden`, `🐔 牙諾`, `🐵 牙濤`, `🐸 牙豬`, `🐭 牙淇`, `🐼 小雞`.
+  - **Player Edit Page (`stage === 3`, `⚙️ 編輯玩家`):** Dedicated page accessible from Stage 1 to view, edit (`name` & `icon`), add, or delete any player (including the original 10), syncing changes to Firebase `/players` and `localStorage` (`cowcow_players_roster`). Enforces a minimum of 2 players in the roster.
+  - **Add / Edit Player Modal (`openAddPlayerModal` / `openEditPlayerModal` → `confirmPlayerForm`):** Shared modal with a 38-emoji picker grid + custom emoji input and live preview, preventing empty or duplicate names.
+  - **Pre-Game Selection (Stage 1):** Pick which players are playing via the toggle grid (`activePlayers`) with quick `全選` / `清除` buttons (requires at least 2 players to start).
   - **Mid-Game Add / Remove (`👥 加減玩家` / `toggleActivePlayerInGame`):** Add late joiners or remove players who leave early (enforces minimum 2 active players, auto-transfers `host` if the current host leaves, and preserves departed players' accumulated scores and `played` flags for saving/ranking).
   - Player name inputs on Stage 2 are read-only (`tabindex="-1"`).
 - **Host / 轉莊 (`host`):**
   - Defaults to the first active player (`activePlayerIndices[0]`, e.g., `🐮 牙豆` if playing), marked with `👑` and highlighted with `.host-row`.
   - **轉莊 (`openTransferHostModal` / `selectNewHost`):** Tapping `👑 轉莊` opens a picker modal showing active players plus a one-tap `下一位輪莊` (`nextActiveHostIndex`) button. Tapping any active non-host player's emoji also opens a quick `轉莊` confirmation modal (`openChangeHostModal` → `changeHost`).
-- **Round Scoring (`nextRound`):**
+- **Round Scoring (`nextRound`) & Current-Game Round Log (`📊 每局`):**
   - Each non-host player enters their round profit/loss in `profit[i]` (**positive or negative integers**, e.g. `10` or `-20`). Leaving an absent player's input blank adds `0`.
   - The host has no profit input; the host's score is automatically calculated as the negated sum of all non-host profits (`totalProfit[host] -= sum`), keeping total points zero-sum.
-  - Submitting a round increments `round`, saves snapshots to `previusTotalProfit` and `previousPlayed`, marks active players in `played`, resets `profit` to `null`, and sets `canReverse = true`.
-- **Single-Step Undo (`reverse`):** Restores `totalProfit` and `played` from `previusTotalProfit` / `previousPlayed`, decrements `round`, clears `profit`, and sets `canReverse = false` (`:disabled="!canReverse"` on `#button5`).
-- **Cloud Storage, Ranking & History (Firebase Realtime Database `/history`):**
-  - Uses silent Firebase Anonymous Auth (`signInAnonymously`) on load; degrades gracefully to local-only scoring if offline.
-  - **Save Game (`openSaveHistoryModal` → `saveGameToHistory`):** Archives all 10 players' scores, `played` flags, round count, `year`, timestamp, and optional note under `/history/{pushId}`.
-  - **Yearly Ranking (`openRankingModal` / `rankingStats`):** Aggregates total net profit, games played, wins, losses, and average per game across all 10 static players, with a **Year filter** (`availableYears`: individual years + `全部年份`).
+  - Submitting a round increments `round`, saves snapshots to `previusTotalProfit` and `previousPlayed`, appends the round breakdown (host, per-player round delta, and running cumulative total) to the **in-memory** `roundHistory` array (NOT saved to Firebase), resets `profit` to `null`, and sets `canReverse = true`.
+  - **`📊 每局` (`openRoundHistoryModal`):** View every completed round of the current game in reverse-chronological order (purely local/in-memory, resets on `startGame()`).
+- **Single-Step Undo (`reverse`):** Restores `totalProfit` and `played` from `previusTotalProfit` / `previousPlayed`, pops the latest entry from `roundHistory`, decrements `round`, clears `profit`, and sets `canReverse = false` (`:disabled="!canReverse"` on `#button5`).
+- **Cloud Storage, Ranking & History (Firebase Realtime Database `/history` & `/players`):**
+  - Uses silent Firebase Anonymous Auth (`signInAnonymously`) on load; degrades gracefully to local-only mode if offline.
+  - **Players Roster (`/players`):** Stores all players (including the seeded original 10 `p0`–`p9` and any newly added players) with stable IDs so edits sync across devices; cached locally in `localStorage` (`cowcow_players_roster`).
+  - **Save Game (`openSaveHistoryModal` → `saveGameToHistory`):** Archives all players' scores (`playerId`, `emoji`, `name`, `total`, `played`), round count, `year`, timestamp, and optional note under `/history/{pushId}` (per-round breakdown is intentionally NOT stored).
+  - **Yearly Ranking (`openRankingModal` / `rankingStats`):** Aggregates total net profit, games played, wins, losses, and average per game across all players (matching by `playerId` first, then `name` for legacy records), with a **Year filter** (`availableYears`: individual years + `全部年份`).
   - **Game History (`openHistoryModal`):** Lists saved games filtered by the same Year filter, with delete support (`deleteHistoryItem`).
 
 ---
@@ -46,11 +50,12 @@ A lightweight, single-file static web app hosted on GitHub Pages (`aaronnnnndesu
 
 | Section | Key Elements / Identifiers |
 | :--- | :--- |
-| **Styles (`<style>`)** | `.page1`, `.player-picker-box`, `.picker-grid`, `.picker-player-btn`, `.manage-player-btn`, `#page2`, `.player-row`, `.host-row`, `input`, `#button1`, `#button2`, `#button5`, `#managePlayersBtn`, `#transferHostBtn`, `#button6`, `#button7`, `.modal`, `.modal-content`, `.list-modal-content`, `.year-pill`, `.ranking-row`, `.host-grid`, `.history-card` |
-| **Stage 1 (`#page1`)** | Title (`🐷豬大哥🐷 / 牛牛計算器`), 10-player selection grid (`全選` / `清除`), Start button (`#button1`), Ranking button (`🏆 排行榜`), and History button (`📜 歷史紀錄`) |
-| **Stage 2 (`#page2`)** | Top bar (current 莊家 badge, `👥 加減玩家`, `👑 轉莊`, `💾 儲存`, `🏆 排行`, `📜 紀錄`, `🏠 Home`), Round display (`#round`), 10 explicit player rows gated by `v-if="activePlayers[i]"`, action buttons (`#bottomDiv`: `#button5` undo, `#managePlayersBtn` 玩家, `#transferHostBtn` 轉莊, `#button2` Next Round), and modals (`showModal`, `showChangeHostModal`, `showManagePlayersModal`, `showTransferHostModal`, `showSaveModal`, `showRankingModal`, `showHistoryModal`) |
-| **Vue `data` & `computed`** | `stage`, `round`, `rowEmojis`, `playerNames[10]`, `activePlayers[10]`, `activePlayerIndices`, `activePlayerCount`, `nextActiveHostIndex`, `profit[10]`, `totalProfit[10]`, `previusTotalProfit[10]`, `played[10]`, `previousPlayed[10]`, `canReverse`, `host`, `tempHost`, `saveNote`, `historyList`, `selectedYear`, `availableYears`, `filteredHistory`, `rankingStats`, `currentGamePreview` |
-| **Vue `methods`** | `toggleStartPlayer`, `selectAllPlayers`, `clearSelectedPlayers`, `startGame`, `goHome`, `openManagePlayersModal`, `toggleActivePlayerInGame`, `openTransferHostModal`, `selectNewHost`, `openSaveHistoryModal`, `saveGameToHistory`, `openRankingModal`, `openHistoryModal`, `loadHistory`, `deleteHistoryItem`, `nextRound`, `reverse`, `openModal`, `openChangeHostModal`, `changeHost`, `closeModal`, `isLastProfitInput`, `focusNextProfit` |
+| **Styles (`<style>`)** | `.page1`, `.player-picker-box`, `.picker-grid`, `.picker-player-btn`, `.manage-player-btn`, `.add-player-preview`, `.emoji-grid`, `.emoji-pick-btn`, `.edit-page`, `.edit-player-card`, `.round-entry-row`, `#page2`, `.player-row`, `.host-row`, `input`, `#button1`, `#button2`, `#button5`, `#managePlayersBtn`, `#transferHostBtn`, `#button6`, `#button7`, `.modal`, `.modal-content`, `.list-modal-content`, `.year-pill`, `.ranking-row`, `.host-grid`, `.history-card` |
+| **Stage 1 (`#page1`)** | Title (`🐷豬大哥🐷 / 牛牛計算器`), player selection grid (`➕ 新增玩家` / `全選` / `清除`), Start button (`#button1`), Edit Players button (`⚙️ 編輯玩家`), Ranking button (`🏆 排行榜`), and History button (`📜 歷史紀錄`) |
+| **Stage 2 (`#page2`)** | Top bar (current 莊家 badge, `👥 加減玩家`, `👑 轉莊`, `📊 每局`, `💾 儲存`, `🏆 排行`, `📜 紀錄`, `🏠 Home`), Round display (`#round`), dynamic active player rows (`v-for="idx in activePlayerIndices"`), action buttons (`#bottomDiv`: `#button5` undo, `#managePlayersBtn` 玩家, `#transferHostBtn` 轉莊, `#button2` Next Round), and modals (`showModal`, `showChangeHostModal`, `showManagePlayersModal`, `showAddPlayerModal`, `showTransferHostModal`, `showRoundHistoryModal`, `showSaveModal`, `showRankingModal`, `showHistoryModal`) |
+| **Stage 3 (`#page3`)** | Player Edit Page (`⬅️ 返回`, `➕ 新增玩家`, and editable list of all database players with `✏️ 編輯` / `🗑️ 刪除`) |
+| **Vue `data` & `computed`** | `stage`, `round`, `playerIds`, `playerOrders`, `rowEmojis`, `playerNames`, `activePlayers`, `activePlayerIndices`, `activePlayerCount`, `nextActiveHostIndex`, `profit`, `totalProfit`, `previusTotalProfit`, `played`, `previousPlayed`, `roundHistory`, `reversedRoundHistory`, `canReverse`, `host`, `tempHost`, `emojiChoices`, `playerFormMode`, `editingPlayerIndex`, `newPlayerName`, `newPlayerIcon`, `saveNote`, `historyList`, `selectedYear`, `availableYears`, `filteredHistory`, `rankingStats`, `currentGamePreview` |
+| **Vue `methods`** | `applyPlayerRoster`, `appendPlayerSlot`, `saveLocalPlayersRoster`, `loadLocalPlayersRoster`, `syncPlayersFromCloud`, `openEditPlayersPage`, `openAddPlayerModal`, `openEditPlayerModal`, `confirmPlayerForm`, `deletePlayerFromRoster`, `toggleStartPlayer`, `selectAllPlayers`, `clearSelectedPlayers`, `startGame`, `openRoundHistoryModal`, `goHome`, `openManagePlayersModal`, `toggleActivePlayerInGame`, `openTransferHostModal`, `selectNewHost`, `openSaveHistoryModal`, `saveGameToHistory`, `openRankingModal`, `openHistoryModal`, `loadHistory`, `deleteHistoryItem`, `nextRound`, `reverse`, `openModal`, `openChangeHostModal`, `changeHost`, `closeModal`, `isLastProfitInput`, `focusNextProfit` |
 
 ---
 
