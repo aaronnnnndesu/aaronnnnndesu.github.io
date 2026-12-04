@@ -25,8 +25,8 @@ A lightweight, single-file static web app hosted on GitHub Pages (`aaronnnnndesu
   - Default players (`DEFAULT_PLAYERS`, seeded once into Firebase `/players` as `p0`–`p9` with `_seeded: true`): `🐮 牙豆`, `🐷 牙雞`, `🐰 牙權`, `🐘 牙辰`, `🐶 Jayden`, `🐔 牙諾`, `🐵 牙濤`, `🐸 牙豬`, `🐭 牙淇`, `🐼 小雞`.
   - **Player Edit Page (`stage === 3`, `⚙️ 編輯玩家`):** Dedicated page accessible from Stage 1 to view, edit (`name` & `icon`), add, or delete any player (including the original 10), syncing changes to Firebase `/players` and `localStorage` (`cowcow_players_roster`). Enforces a minimum of 2 players in the roster.
   - **Add / Edit Player Modal (`openAddPlayerModal` / `openEditPlayerModal` → `confirmPlayerForm`):** Shared modal with a 38-emoji picker grid + custom emoji input and live preview, preventing empty or duplicate names.
-  - **Pre-Game Selection (Stage 1):** Pick which players are playing via the toggle grid (`activePlayers`) with quick `全選` / `清除` buttons (requires at least 2 players to start).
-  - **Mid-Game Add / Remove (`👥 加減玩家` / `toggleActivePlayerInGame`):** Add late joiners or remove players who leave early (enforces minimum 2 active players, auto-transfers `host` if the current host leaves, and preserves departed players' accumulated scores and `played` flags for saving/ranking).
+  - **Pre-Game Selection (Stage 1):** Pick which players are playing via the toggle grid (`activePlayers`) with quick `全選` / `清除` buttons (requires 2–10 players to start; enforces `MAX_PLAYERS_PER_GAME = 10` per game).
+  - **Mid-Game Add / Remove (`👥 加減玩家` / `toggleActivePlayerInGame`):** Add late joiners or remove players who leave early (enforces 2–10 active players, auto-transfers `host` if the current host leaves, and preserves departed players' accumulated scores and `played` flags for saving/ranking).
   - Player name inputs on Stage 2 are read-only (`tabindex="-1"`).
 - **Host / 轉莊 (`host`):**
   - Defaults to the first active player (`activePlayerIndices[0]`, e.g., `🐮 牙豆` if playing), marked with `👑` and highlighted with `.host-row`.
