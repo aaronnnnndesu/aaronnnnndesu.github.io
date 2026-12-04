@@ -13,9 +13,11 @@ A lightweight, single-file static web app hosted on GitHub Pages (`aaronnnnndesu
   - `index.html` — Entire application (CSS, Vue 2 template, and JavaScript logic in one file).
   - `README.md` — Project documentation and AI development guide.
 - **CDN Dependencies (in `index.html`):**
-  - Bootstrap `4.3.1` CSS
+  - Pure custom CSS with `:root` / `[data-theme]` design tokens (no Bootstrap dependency)
   - Vue `2.6.10` (`vue.js` via jsDelivr)
   - Firebase `10.14.1` compat SDK (`firebase-app-compat.js`, `firebase-auth-compat.js`, `firebase-database-compat.js`) for saving game records & yearly rankings
+- **Built-in Theme Switcher (`cowcow_theme` in `localStorage`):**
+  - 4 themes switchable from Stage 1's theme strip or Stage 2/3's `🎨` Theme Picker modal: `felt` (`🃏 豪華牌檯`), `neon` (`🌃 霓虹夜場`), `arcade` (`🎲 潮玩桌遊`), and `ios` (`🖤 極簡暗黑`).
 
 ---
 
